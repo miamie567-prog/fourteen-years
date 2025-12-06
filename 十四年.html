@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>中国人民抗日战争与世界反法西斯战争胜利80周年数据可视化系统</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.7.1/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Microsoft YaHei', 'PingFang SC', 'Helvetica Neue', Arial, sans-serif;
+        }
+
+        :root {
+            --primary-color: #8B0000;
+            --primary-light: #B22222;
+            --secondary-color: #D4AF37;
+            --dark-color: #333;
+            --light-color: #f5f5f5;
+            --text-color: #333;
+            --text-light: #666;
+            --white: #fff;
+            --shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            --transition: all 0.3s ease;
+        }
+
+        body {
+            background: linear-gradient(135deg, #f9f9f9 0%, #e8e8e8 100%);
+            color: var(--text-color);
+            line-height: 1.6;
+            min-height: 100vh;
+        }
+
+        header {
+            background: linear-gradient(to right, var(--primary-color), var(--primary-light));
+            color: var(--white);
+            text-align: center;
+            padding: 2.5rem 0;
+            box-shadow: var(--shadow);
+            position: relative;
+            overflow: hidden;
+        }
+
+        header::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100" opacity="0.1"><path d="M50,5 L60,40 L95,40 L65,60 L75,95 L50,75 L25,95 L35,60 L5,40 L40,40 Z" fill="white"/></svg>');
+            background-size: 100px;
+        }
+
+        header h1 {
+            font-size: 2.8rem;
+            margin-bottom: 0.5rem;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+            position: relative;
+        }
+
+        header p {
+            font-size: 1.3rem;
+            opacity: 0.9;
+            position: relative;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 1.5rem;
+        }
+
+        .control-panel {
+            background: var(--white);
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: var(--shadow);
+            flex-wrap: wrap;
+            gap: 20px;
+            position: relative;
+            z-index: 10;
+        }
+
+        .time-range {
+            display: flex;
+            align-items: center;
+            flex: 1;
+            min-width: 300px;
+        }
+
+        .time-range label {
+            margin-right: 12px;
+            font-weight: bold;
+            color: var(--primary-color);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        #year-slider {
+            flex: 1;
+            margin: 0 15px;
+            height: 8px;
+            border-radius: 5px;
+            background: #e0e0e0;
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        #year-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: var(--primary-color);
+            cursor: pointer;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+            transition: var(--transition);
+        }
+
+        #year-slider::-webkit-slider-thumb:hover {
+            transform: scale(1.1);
+            background: var(--primary-light);
+        }
+
+        #year-display {
+            font-weight: bold;
+            color: var(--primary-color);
+            min-width: 50px;
+            text-align: center;
+            font-size: 1.1rem;
+            background: rgba(139, 0, 0, 0.1);
+            padding: 5px 10px;
+            border-radius: 20px;
+        }
+
+        .event-filter {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .filter-btn {
+            padding: 10px 18px;
+            border: 1px solid #ddd;
+            background: var(--white);
+            border-radius: 25px;
+            cursor: pointer;
+            transition: var(--transition);
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .filter-btn.active, .filter-btn:hover {
+            background: var(--primary-color);
+            color: var(--white);
+            border-color: var(--primary-color);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(139, 0, 0, 0.2);
+        }
+
+        .visualization-area {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .timeline-container, .map-container {
+            background: var(--white);
+            border-radius: 12px;
+            padding: 1.5rem;
+            box-shadow: var(--shadow);
+            height: 500px;
+            display: flex;
+            flex-direction: column;
+            transition: var(--transition);
+        }
+
+        .timeline-container:hover, .map-container:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.15);
+        }
+
+        .timeline-container h2, .map-container h2 {
+            margin-bottom: 1rem;
+            color: var(--primary-color);
+            border-bottom: 2px solid #eee;
+            padding-bottom: 0.5rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        #timeline, #map {
+            flex: 1;
+            width: 100%;
+            border-radius: 8px;
+            overflow: hidden;
+            background: #f9f9f9;
+        }
+
+        .stats-panel {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .stat-card {
+            background: var(--white);
+            border-radius: 12px;
+            padding: 1.8rem;
+            text-align: center;
+            box-shadow: var(--shadow);
+            transition: var(--transition);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .stat-card::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(to right, var(--primary-color), var(--primary-light));
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.15);
+        }
+
+        .stat-card h3 {
+            color: var(--text-light);
+            font-size: 1rem;
+            margin-bottom: 0.8rem;
+        }
+
+        .stat-number {
+            font-size: 2.8rem;
+            font-weight: bold;
+            color: var(--primary-color);
+            margin-bottom: 0.5rem;
+        }
+
+        .stat-unit {
+            color: var(--text-light);
+            font-size: 0.9rem;
+        }
+
+        .event-details {
+            background: var(--white);
+            border-radius: 12px;
+            padding: 1.8rem;
+            box-shadow: var(--shadow);
+            min-height: 200px;
+            transition: var(--transition);
+        }
+
+        .event-details:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.15);
+        }
+
+        .event-details h2 {
+            margin-bottom: 1.2rem;
+            color: var(--primary-color);
+            border-bottom: 2px solid #eee;
+            padding-bottom: 0.5rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .details-content {
+            padding: 1rem 0;
+            line-height: 1.8;
+        }
+
+        .event-title {
+            font-size: 1.6rem;
+            color: var(--primary-color);
+            margin-bottom: 0.8rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .event-meta {
+            display: flex;
+            gap: 25px;
+            margin-bottom: 1.2rem;
+            color: var(--text-light);
+            flex-wrap: wrap;
+        }
+
+        .event-meta span {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(139, 0, 0, 0.05);
+            padding: 6px 12px;
+            border-radius: 20px;
+        }
+
+        .event-description {
+            margin-bottom: 1.2rem;
+            line-height: 1.7;
+        }
+
+        .event-significance {
+            background: rgba(212, 175, 55, 0.1);
+            padding: 1.2rem;
+            border-radius: 8px;
+            border-left: 4px solid var(--secondary-color);
+        }
+
+        .event-significance h4 {
+            color: var(--secondary-color);
+            margin-bottom: 0.5rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        footer {
+            text-align: center;
+            padding: 2rem;
+            background: var(--dark-color);
+            color: var(--white);
+            margin-top: 2.5rem;
+            border-top: 4px solid var(--primary-color);
+        }
+
+        /* 时间轴样式 */
+        .timeline-event {
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .timeline-event:hover {
+            transform: scale(1.05);
+        }
+
+        /* 地图标记样式 */
+        .leaflet-marker-icon {
+            transition: var(--transition);
+        }
+
+        .leaflet-marker-icon:hover {
+            transform: scale(1.2);
+        }
+
+        /* 加载动画 */
+        .loading {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100%;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 5px solid rgba(139, 0, 0, 0.2);
+            border-radius: 50%;
+            border-top-color: var(--primary-color);
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .loading-text {
+            color: var(--text-light);
+            font-size: 1.1rem;
+        }
+
+        /* 响应式设计 */
+        @media (max-width: 1200px) {
+            .visualization-area {
+                grid-template-columns: 1fr;
+            }
+            
+            .stats-panel {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        @media (max-width: 768px) {
+            .control-panel {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+            
+            .time-range {
+                width: 100%;
+            }
+            
+            .stats-panel {
+                grid-template-columns: 1fr;
+            }
+            
+            header h1 {
+                font-size: 2.2rem;
+            }
+            
+            header p {
+                font-size: 1.1rem;
+            }
+        }
+
+        /* 地图图例 */
+        .map-legend {
+            background: white;
+            padding: 10px;
+            border-radius: 5px;
+            box-shadow: 0 0 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 5px;
+        }
+
+        .legend-color {
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+
+        /* 时间轴工具提示 */
+        .timeline-tooltip {
+            position: absolute;
+            padding: 10px;
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            border-radius: 5px;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s;
+            z-index: 1000;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1><i class="fas fa-peace"></i> 中国人民抗日战争与世界反法西斯战争胜利80周年</h1>
+        <p>1931-1945 · 勿忘历史 · 珍爱和平 · 弘扬民族精神</p>
+    </header>
+
+    <div class="container">
+        <div class="control-panel">
+            <div class="time-range">
+                <label for="year-slider"><i class="fas fa-calendar-alt"></i> 时间范围:</label>
+                <input type="range" id="year-slider" min="1931" max="1945" value="1937" step="1">
+                <span id="year-display">1937</span>
+            </div>
+            <div class="event-filter">
+                <button class="filter-btn active" data-type="all">
+                    <i class="fas fa-layer-group"></i> 全部事件
+                </button>
+                <button class="filter-btn" data-type="battle">
+                    <i class="fas fa-fighter-jet"></i> 重要战役
+                </button>
+                <button class="filter-btn" data-type="political">
+                    <i class="fas fa-landmark"></i> 政治事件
+                </button>
+                <button class="filter-btn" data-type="international">
+                    <i class="fas fa-globe-asia"></i> 国际事件
+                </button>
+            </div>
+        </div>
+
+        <div class="visualization-area">
+            <div class="timeline-container">
+                <h2><i class="fas fa-stream"></i> 抗日战争时间轴</h2>
+                <div id="timeline">
+                    <div class="loading">
+                        <div class="spinner"></div>
+                        <div class="loading-text">正在加载时间轴...</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="map-container">
+                <h2><i class="fas fa-map-marked-alt"></i> 抗日战争地理分布</h2>
+                <div id="map">
+                    <div class="loading">
+                        <div class="spinner"></div>
+                        <div class="loading-text">正在加载地图...</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="stats-panel">
+            <div class="stat-card">
+                <h3><i class="fas fa-clock"></i> 战争持续时间</h3>
+                <p class="stat-number">14</p>
+                <p class="stat-unit">年 (1931-1945)</p>
+            </div>
+            <div class="stat-card">
+                <h3><i class="fas fa-shield-alt"></i> 重大战役数量</h3>
+                <p class="stat-number">22</p>
+                <p class="stat-unit">次主要战役</p>
+            </div>
+            <div class="stat-card">
+                <h3><i class="fas fa-heartbeat"></i> 军民伤亡</h3>
+                <p class="stat-number">3500</p>
+                <p class="stat-unit">万人以上</p>
+            </div>
+        </div>
+
+        <div class="event-details" id="event-details">
+            <h2><i class="fas fa-info-circle"></i> 事件详情</h2>
+            <div class="details-content">
+                <p>请选择时间轴或地图上的标记点查看事件详情</p>
+            </div>
+        </div>
+    </div>
+
+    <footer>
+        <p><i class="fas fa-monument"></i> 中国人民抗日战争胜利80周年纪念 · 弘扬民族精神 · 传承红色基因</p>
+    </footer>
+
+    <script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js"></script>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <script>
+        // 抗日战争重大事件数据
+        const warEvents = [
+            {
+                id: 1,
+                name: "九一八事变",
+                date: "1931年9月18日",
+                year: 1931,
+                month: 9,
+                day: 18,
+                location: "沈阳",
+                type: "political",
+                latitude: 41.792,
+                longitude: 123.431,
+                description: "日本关东军自行炸毁沈阳柳条湖附近的南满铁路路轨，并栽赃于中国军队，以此为借口炮轰沈阳北大营，标志着日本帝国主义侵华战争的开始。",
+                significance: "标志着日本帝国主义侵华战争的开始，中国人民局部抗战的开始。"
+            },
+            {
+                id: 2,
+                name: "一二八事变",
+                date: "1932年1月28日",
+                year: 1932,
+                month: 1,
+                day: 28,
+                location: "上海",
+                type: "battle",
+                latitude: 31.230,
+                longitude: 121.473,
+                description: "日本海军陆战队进攻上海闸北，遭到国民革命军第十九路军的顽强抵抗。",
+                significance: "中国军队在上海的英勇抵抗，展示了中国人民抗日的决心。"
+            },
+            {
+                id: 3,
+                name: "卢沟桥事变",
+                date: "1937年7月7日",
+                year: 1937,
+                month: 7,
+                day: 7,
+                location: "北京",
+                type: "political",
+                latitude: 39.843,
+                longitude: 116.217,
+                description: "日军在卢沟桥附近演习时，借口一名士兵失踪，要求进入宛平县城搜查，遭到拒绝后炮轰宛平城，标志着全面抗日战争的开始。",
+                significance: "标志着日本全面侵华战争的开始，也是中国全民族抗战的开始。"
+            },
+            {
+                id: 4,
+                name: "淞沪会战",
+                date: "1937年8月13日",
+                year: 1937,
+                month: 8,
+                day: 13,
+                location: "上海",
+                type: "battle",
+                latitude: 31.230,
+                longitude: 121.473,
+                description: "中日双方在抗日战争中的第一场大型会战，也是整个战争中规模最大、战斗最惨烈的战役之一。",
+                significance: "打破了日军三个月灭亡中国的狂妄计划，为沿海工业内迁赢得了时间。"
+            },
+            {
+                id: 5,
+                name: "南京大屠杀",
+                date: "1937年12月13日",
+                year: 1937,
+                month: 12,
+                day: 13,
+                location: "南京",
+                type: "political",
+                latitude: 32.060,
+                longitude: 118.797,
+                description: "日军攻占南京后，进行了长达6周的有组织、有计划、有预谋的大屠杀和奸淫、放火、抢劫等血腥暴行，遇难人数超过30万。",
+                significance: "是日本军国主义在侵华战争中犯下的严重罪行之一，是中华民族的深重灾难。"
+            },
+            {
+                id: 6,
+                name: "台儿庄战役",
+                date: "1938年3月16日",
+                year: 1938,
+                month: 3,
+                day: 16,
+                location: "山东台儿庄",
+                type: "battle",
+                latitude: 34.563,
+                longitude: 117.738,
+                description: "抗日战争初期中国军队取得的一次重大胜利，打破了日军不可战胜的神话。",
+                significance: "是抗日战争以来中国军队在正面战场取得的首次重大胜利。"
+            },
+            {
+                id: 7,
+                name: "百团大战",
+                date: "1940年8月20日",
+                year: 1940,
+                month: 8,
+                day: 20,
+                location: "华北地区",
+                type: "battle",
+                latitude: 37.895,
+                longitude: 114.904,
+                description: "八路军在华北地区发动的一次大规模进攻和反扫荡战役，参战兵力达105个团。",
+                significance: "沉重打击了日军的'囚笼政策'，增强了全国军民取得抗战胜利的信心。"
+            },
+            {
+                id: 8,
+                name: "珍珠港事件",
+                date: "1941年12月7日",
+                year: 1941,
+                month: 12,
+                day: 7,
+                location: "珍珠港",
+                type: "international",
+                latitude: 21.368,
+                longitude: -157.961,
+                description: "日本海军偷袭美国太平洋舰队基地珍珠港，太平洋战争爆发，第二次世界大战进一步扩大。",
+                significance: "促使美国对日宣战，第二次世界大战进一步扩大。"
+            },
+            {
+                id: 9,
+                name: "开罗宣言",
+                date: "1943年12月1日",
+                year: 1943,
+                month: 12,
+                day: 1,
+                location: "开罗",
+                type: "international",
+                latitude: 30.0444,
+                longitude: 31.2357,
+                description: "中美英三国首脑在开罗会议上签署宣言，明确日本必须将窃取于中国的领土归还中国。",
+                significance: "确认了日本侵占中国领土的非法性，为战后处理日本问题提供了法律依据。"
+            },
+            {
+                id: 10,
+                name: "日本宣布无条件投降",
+                date: "1945年8月15日",
+                year: 1945,
+                month: 8,
+                day: 15,
+                location: "东京",
+                type: "political",
+                latitude: 35.689,
+                longitude: 139.692,
+                description: "日本天皇发布《终战诏书》，宣布接受《波茨坦公告》，无条件投降，标志着中国人民抗日战争的胜利。",
+                significance: "标志着中国人民抗日战争的伟大胜利，世界反法西斯战争的胜利结束。"
+            }
+        ];
+
+        // 初始化地图
+        function initMap() {
+            // 设置中国为中心的地图
+            const map = L.map('map', {
+                zoomControl: false,
+                attributionControl: false
+            }).setView([35, 105], 4);
+            
+            // 添加地图图层 - 使用更适合中国的地图
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            }).addTo(map);
+            
+            // 添加自定义缩放控件
+            L.control.zoom({
+                position: 'topright'
+            }).addTo(map);
+            
+            // 添加比例尺
+            L.control.scale({
+                position: 'bottomleft',
+                imperial: false
+            }).addTo(map);
+            
+            // 添加图例
+            const legend = L.control({ position: 'bottomright' });
+            legend.onAdd = function(map) {
+                const div = L.DomUtil.create('div', 'map-legend');
+                div.innerHTML = `
+                    <h4>事件类型</h4>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background-color: #8B0000;"></div>
+                        <span>重要战役</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background-color: #FF8C00;"></div>
+                        <span>政治事件</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background-color: #4169E1;"></div>
+                        <span>国际事件</span>
+                    </div>
+                `;
+                return div;
+            };
+            legend.addTo(map);
+            
+            return map;
+        }
+
+        // 创建时间轴
+        function createTimeline(events) {
+            const timelineContainer = d3.select('#timeline');
+            const width = timelineContainer.node().getBoundingClientRect().width;
+            const height = 400;
+            
+            // 清除加载动画
+            timelineContainer.select('.loading').remove();
+            
+            // 设置时间比例尺
+            const timeScale = d3.scaleTime()
+                .domain([new Date(1931, 0, 1), new Date(1945, 11, 31)])
+                .range([0, width - 100]);
+            
+            // 创建SVG画布
+            const svg = timelineContainer.append('svg')
+                .attr('width', width)
+                .attr('height', height);
+            
+            // 添加时间轴主线
+            svg.append('line')
+                .attr('x1', 50)
+                .attr('y1', height / 2)
+                .attr('x2', width - 50)
+                .attr('y2', height / 2)
+                .attr('stroke', '#8B0000')
+                .attr('stroke-width', 3);
+            
+            // 添加年份标记
+            for (let year = 1931; year <= 1945; year++) {
+                const x = timeScale(new Date(year, 0, 1));
+                svg.append('line')
+                    .attr('x1', x)
+                    .attr('y1', height / 2 - 15)
+                    .attr('x2', x)
+                    .attr('y2', height / 2 + 15)
+                    .attr('stroke', '#8B0000')
+                    .attr('stroke-width', 2);
+                
+                svg.append('text')
+                    .attr('x', x)
+                    .attr('y', height / 2 - 25)
+                    .attr('text-anchor', 'middle')
+                    .text(year)
+                    .attr('fill', '#8B0000')
+                    .attr('font-size', '14px')
+                    .attr('font-weight', 'bold');
+            }
+            
+            // 添加事件标记
+            events.forEach(event => {
+                const eventDate = new Date(event.year, event.month - 1, event.day || 1);
+                const x = timeScale(eventDate);
+                const y = height / 2;
+                const isTop = events.indexOf(event) % 2 === 0;
+                
+                // 事件连线
+                svg.append('line')
+                    .attr('x1', x)
+                    .attr('y1', y)
+                    .attr('x2', x)
+                    .attr('y2', isTop ? y - 80 : y + 80)
+                    .attr('stroke', '#8B0000')
+                    .attr('stroke-width', 1)
+                    .attr('stroke-dasharray', '5,5');
+                
+                // 事件标记点
+                svg.append('circle')
+                    .attr('cx', x)
+                    .attr('cy', y)
+                    .attr('r', 8)
+                    .attr('fill', getEventColor(event.type))
+                    .attr('class', 'timeline-event')
+                    .on('click', () => showEventDetails(event))
+                    .on('mouseover', function() {
+                        d3.select(this).attr('r', 12);
+                    })
+                    .on('mouseout', function() {
+                        d3.select(this).attr('r', 8);
+                    });
+                
+                // 事件标签
+                svg.append('text')
+                    .attr('x', x)
+                    .attr('y', isTop ? y - 95 : y + 95)
+                    .attr('text-anchor', 'middle')
+                    .text(event.name)
+                    .attr('fill', '#333')
+                    .attr('font-size', '12px')
+                    .attr('font-weight', 'bold')
+                    .attr('class', 'timeline-event')
+                    .on('click', () => showEventDetails(event));
+            });
+        }
+
+        // 在地图上添加标记
+        function addMapMarkers(map, events) {
+            // 清除加载动画
+            document.querySelector('#map .loading').remove();
+            
+            // 创建自定义图标
+            const battleIcon = L.divIcon({
+                className: 'custom-div-icon',
+                html: '<div style="background-color:#8B0000; width: 16px; height: 16px; border-radius: 50%; border: 3px solid white; box-shadow: 0 0 5px rgba(0,0,0,0.5);"></div>',
+                iconSize: [16, 16],
+                iconAnchor: [8, 8]
+            });
+            
+            const politicalIcon = L.divIcon({
+                className: 'custom-div-icon',
+                html: '<div style="background-color:#FF8C00; width: 16px; height: 16px; border-radius: 50%; border: 3px solid white; box-shadow: 0 0 5px rgba(0,0,0,0.5);"></div>',
+                iconSize: [16, 16],
+                iconAnchor: [8, 8]
+            });
+            
+            const internationalIcon = L.divIcon({
+                className: 'custom-div-icon',
+                html: '<div style="background-color:#4169E1; width: 16px; height: 16px; border-radius: 50%; border: 3px solid white; box-shadow: 0 0 5px rgba(0,0,0,0.5);"></div>',
+                iconSize: [16, 16],
+                iconAnchor: [8, 8]
+            });
+            
+            // 为每个事件添加标记
+            events.forEach(event => {
+                if (event.latitude && event.longitude) {
+                    let icon;
+                    if (event.type === 'battle') icon = battleIcon;
+                    else if (event.type === 'political') icon = politicalIcon;
+                    else if (event.type === 'international') icon = internationalIcon;
+                    else icon = battleIcon;
+                    
+                    const marker = L.marker([event.latitude, event.longitude], {icon: icon})
+                        .addTo(map)
+                        .bindPopup(`
+                            <div style="min-width: 200px;">
+                                <h3 style="margin: 0 0 5px; color: #8B0000;">${event.name}</h3>
+                                <p style="margin: 0 0 5px;"><strong>时间:</strong> ${event.date}</p>
+                                <p style="margin: 0 0 5px;"><strong>地点:</strong> ${event.location}</p>
+                                <p style="margin: 0;"><strong>类型:</strong> ${getEventTypeText(event.type)}</p>
+                            </div>
+                        `)
+                        .on('click', () => {
+                            showEventDetails(event);
+                            // 平滑移动地图到该标记
+                            map.setView([event.latitude, event.longitude], 6, {
+                                animate: true,
+                                duration: 1
+                            });
+                        });
+                }
+            });
+        }
+
+        // 获取事件颜色
+        function getEventColor(type) {
+            switch(type) {
+                case 'battle': return '#8B0000';
+                case 'political': return '#FF8C00';
+                case 'international': return '#4169E1';
+                default: return '#8B0000';
+            }
+        }
+
+        // 显示事件详情
+        function showEventDetails(event) {
+            const detailsContent = document.querySelector('.details-content');
+            detailsContent.innerHTML = `
+                <div style="width: 100%;">
+                    <h3 class="event-title">
+                        <i class="fas fa-${getEventIcon(event.type)}"></i> ${event.name}
+                    </h3>
+                    <div class="event-meta">
+                        <span><i class="fas fa-calendar-day"></i> ${event.date}</span>
+                        <span><i class="fas fa-map-marker-alt"></i> ${event.location}</span>
+                        <span><i class="fas fa-tag"></i> ${getEventTypeText(event.type)}</span>
+                    </div>
+                    <div class="event-description">
+                        <p><strong>事件描述：</strong>${event.description}</p>
+                    </div>
+                    ${event.significance ? `
+                    <div class="event-significance">
+                        <h4><i class="fas fa-star"></i> 历史意义</h4>
+                        <p>${event.significance}</p>
+                    </div>
+                    ` : ''}
+                </div>
+            `;
+        }
+
+        // 获取事件图标
+        function getEventIcon(type) {
+            switch(type) {
+                case 'battle': return 'fighter-jet';
+                case 'political': return 'landmark';
+                case 'international': return 'globe-asia';
+                default: return 'history';
+            }
+        }
+
+        // 获取事件类型文本
+        function getEventTypeText(type) {
+            switch(type) {
+                case 'battle': return '重要战役';
+                case 'political': return '政治事件';
+                case 'international': return '国际事件';
+                default: return '历史事件';
+            }
+        }
+
+        // 初始化应用
+        document.addEventListener('DOMContentLoaded', function() {
+            // 初始化地图
+            const map = initMap();
+            
+            // 添加地图标记
+            addMapMarkers(map, warEvents);
+            
+            // 创建时间轴
+            createTimeline(warEvents);
+            
+            // 年份滑块事件
+            const yearSlider = document.getElementById('year-slider');
+            const yearDisplay = document.getElementById('year-display');
+            
+            yearSlider.addEventListener('input', function() {
+                yearDisplay.textContent = this.value;
+                // 这里可以添加根据年份筛选事件的逻辑
+            });
+            
+            // 事件筛选按钮
+            const filterButtons = document.querySelectorAll('.filter-btn');
+            filterButtons.forEach(button => {
+                button.addEventListener('click', function() {
+                    // 移除所有按钮的active类
+                    filterButtons.forEach(btn => btn.classList.remove('active'));
+                    // 为当前按钮添加active类
+                    this.classList.add('active');
+                    
+                    const filterType = this.getAttribute('data-type');
+                    // 这里可以添加根据类型筛选事件的逻辑
+                });
+            });
+            
+            // 默认显示第一个事件的详情
+            showEventDetails(warEvents[0]);
+        });
+    </script>
+</body>
+</html>
